@@ -67,7 +67,7 @@ export function buildApp({ db, now = () => new Date(), secureCookies = false, pr
   if (clientDir) {
     app.register(fastifyStatic, { root: clientDir });
     // Page addresses such as /recipes/3 are handled by the interface.
-    app.setNotFoundHandler((req, reply) => (req.method === 'GET' && !req.url.startsWith('/assets/')
+    app.setNotFoundHandler((req, reply) => (req.method === 'GET' && !/^\/(api|assets)\//.test(req.url)
       ? reply.sendFile('index.html') : reply.status(404).send({ error: 'Not found.' })));
   }
   return app;
