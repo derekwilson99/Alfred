@@ -52,7 +52,7 @@ describe('projectChore', () => {
 
 test('isDate accepts only real calendar dates', () => {
   expect(isDate('2028-02-29')).toBe(true);
-  for (const bad of ['2027-02-29', '2027-13-01', '2027-1-1', 'x']) expect(isDate(bad)).toBe(false);
+  for (const bad of ['2027-02-29', '2027-13-01', '2027-1-1', 'x', '3000-01-01', '9999-12-31']) expect(isDate(bad)).toBe(false);
 });
 
 test('todayIn uses the time zone', () => {

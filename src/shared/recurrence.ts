@@ -9,10 +9,11 @@ const parts = (date: string) => date.split('-').map(Number) as [number, number, 
 const daysInMonth = (y: number, m: number) => new Date(Date.UTC(y, m, 0)).getUTCDate();
 const toDayNumber = (date: string) => Date.parse(`${date}T00:00:00Z`) / DAY_MS;
 
+/** Dates stop at 2999: projection compares them as text, which needs four-digit years throughout. */
 export function isDate(value: string): boolean {
   if (!/^\d{4}-\d{2}-\d{2}$/.test(value)) return false;
   const [y, m, d] = parts(value);
-  return y >= 1900 && m >= 1 && m <= 12 && d >= 1 && d <= daysInMonth(y, m);
+  return y >= 1900 && y < 3000 && m >= 1 && m <= 12 && d >= 1 && d <= daysInMonth(y, m);
 }
 
 /** Today's date (YYYY-MM-DD) in an IANA time zone. */
