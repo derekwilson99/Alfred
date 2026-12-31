@@ -20,11 +20,13 @@ npm install
 npm run dev
 ```
 
-Open http://localhost:5173. Your data is saved in `data/alfred.db`.
+Open http://localhost:5173. Your data is saved in `data/alfred.db`. Until you [set up email](#set-up-email), the link to confirm your account is printed in the terminal.
 
 ## Put it online
 
 Alfred is one Node server and one SQLite file. Use a host that runs a long-lived process **with a persistent disk**; on hosts that wipe the disk at each deploy, you would lose your data. Run a single copy of the server.
+
+First [set up email](#set-up-email), and set `APP_URL` in `.env` to the address people will use.
 
 With Docker:
 
@@ -33,7 +35,7 @@ docker build -t alfred .
 ```
 
 ```bash
-docker run -d --name alfred --restart unless-stopped -p 3000:3000 -v alfred-data:/data alfred
+docker run -d --name alfred --restart unless-stopped --env-file .env -p 3000:3000 -v alfred-data:/data alfred
 ```
 
 Without Docker:
@@ -43,6 +45,8 @@ npm ci && npm run build && npm start
 ```
 
 Put it behind HTTPS (most hosts do this for you). In production, sign-in works only over HTTPS or on `localhost`, unless you set `COOKIE_SECURE=false`.
+
+These go in `.env` or the environment:
 
 | Setting | Default | Purpose |
 | --- | --- | --- |
@@ -54,19 +58,66 @@ Put it behind HTTPS (most hosts do this for you). In production, sign-in works o
 
 Anyone who can open the site can create an account and their own household. They can't see yours without an invite.
 
+## Set up email
+
+Alfred emails a link to confirm each new account, and another when someone forgets their password. A new account can't be used until it's confirmed.
+
+**Without email set up**, `npm run dev` prints the links in the terminal instead. In production, Alfred won't start until email is set up.
+
+To send from a Gmail account:
+
+1. In your [Google account](https://myaccount.google.com/security), turn on 2-Step Verification.
+2. Create an [app password](https://myaccount.google.com/apppasswords). Google shows 16 letters; this is what Alfred uses, not your usual password.
+3. In the Alfred folder, copy the example settings:
+
+   ```bash
+   cp .env.example .env
+   ```
+
+4. Open `.env` and fill in your Gmail address and the app password.
+5. Restart Alfred. It should say "Email is set up". If something is wrong, it says what.
+
+`.env` holds a password. Git ignores it; don't share it. Google may not offer app passwords on work, school or Advanced Protection accounts.
+
+Any other email service works too, with its own SMTP settings:
+
+| Setting | Default | Purpose |
+| --- | --- | --- |
+| `SMTP_HOST` | | Mail server, such as `smtp.gmail.com` |
+| `SMTP_PORT` | `465` | Mail server port |
+| `SMTP_USER`, `SMTP_PASSWORD` | | Sign-in for the mail server |
+| `EMAIL_FROM` | `Alfred <SMTP_USER>` | Who emails come from |
+| `APP_URL` | `http://localhost:5173` in development | Where people open Alfred. Links in emails start with this, so they only work where this address does: a `localhost` link opens only on the computer running Alfred. Required in production. |
+
 ## Forgotten passwords
 
-Alfred doesn't send email. The household owner can create a reset link for a member on the Household page. For an owner, run this on the server:
+People can use "Forgot your password?" on the sign-in page. The household owner can also create a reset link for a member on the Household page.
+
+If email isn't working, make a link on the server:
 
 ```bash
-npm run reset-link -- owner@example.com https://your-site.example
+npm run reset-link -- someone@example.com
 ```
 
 In Docker:
 
 ```bash
-docker exec alfred node dist/server/reset-link.js owner@example.com https://your-site.example
+docker exec alfred node dist/server/reset-link.js someone@example.com
 ```
+
+## Delete an account
+
+```bash
+npm run delete-account -- someone@example.com
+```
+
+In Docker:
+
+```bash
+docker exec -it alfred node dist/server/delete-account.js someone@example.com
+```
+
+It says what will be deleted and asks first. If nobody else is in the person's household, the household and everything in it are deleted too.
 
 ## Back up
 

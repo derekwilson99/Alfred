@@ -2,14 +2,18 @@ import { useCallback, useEffect, useState } from 'react';
 import { Link, NavLink, Navigate, Route, Routes, useLocation } from 'react-router-dom';
 import { ApiError, api } from './api';
 import { Icon, type IconName, Loading } from './components/ui';
-import { Join, NewHousehold, ResetPassword, SignIn, SignUp } from './pages/Account';
+import { CheckEmail, ConfirmEmail, ForgotPassword, Join, NewHousehold, ResetPassword, SignIn, SignUp } from './pages/Account';
 import { CalendarPage } from './pages/Calendar';
 import { GroceriesPage } from './pages/Groceries';
 import { HouseholdPage } from './pages/Household';
 import { EditRecipePage, NewRecipePage, RecipePage, RecipesPage } from './pages/Recipes';
 
 export interface Me {
-  user: { id: number; name: string; email: string };
+  user: {
+    id: number; name: string; email: string; emailConfirmed: boolean;
+    /** Only while unconfirmed. */
+    confirmationSent?: boolean; linksArePrinted?: boolean;
+  };
   household: { name: string; isOwner: boolean; today: string } | null;
 }
 
@@ -38,14 +42,17 @@ export function App() {
 
   if (me === undefined) return <main className="narrow"><Loading error={error} retry={refresh} /></main>;
 
-  if (!me?.household || pathname.startsWith('/join/') || pathname.startsWith('/reset/')) {
+  if (!me?.household || /^\/(join|reset|confirm)\//.test(pathname)) {
+    const waiting = me && !me.user.emailConfirmed;
     return (
       <main className="narrow">
         <Link to="/" className="brand"><img src="/icon.svg" alt="" width="32" height="32" />Alfred</Link>
         <Routes>
-          <Route path="/join/:token" element={<Join me={me} refresh={refresh} />} />
+          <Route path="/join/:token" element={waiting ? <CheckEmail me={me} refresh={refresh} /> : <Join me={me} refresh={refresh} />} />
+          <Route path="/confirm/:token" element={<ConfirmEmail me={me} refresh={refresh} />} />
           <Route path="/reset/:token" element={<ResetPassword refresh={refresh} />} />
-          {me ? <Route path="*" element={<NewHousehold me={me} refresh={refresh} />} /> : <>
+          {waiting ? <Route path="*" element={<CheckEmail me={me} refresh={refresh} />} /> : me ? <Route path="*" element={<NewHousehold me={me} refresh={refresh} />} /> : <>
+            <Route path="/forgot" element={<ForgotPassword />} />
             <Route path="/signup" element={<SignUp refresh={refresh} />} />
             <Route path="*" element={<SignIn refresh={refresh} />} />
           </>}

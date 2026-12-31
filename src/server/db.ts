@@ -1,12 +1,12 @@
 import Database from 'better-sqlite3';
 import { mkdirSync } from 'node:fs';
 import { dirname } from 'node:path';
-import { SCHEMA } from './schema';
+import { EMAIL_CONFIRMATION, SCHEMA } from './schema';
 
 export type Db = Database.Database;
 
 /** Append to this list to change the schema; never edit an entry that has shipped. */
-const MIGRATIONS = [SCHEMA];
+const MIGRATIONS = [SCHEMA, EMAIL_CONFIRMATION];
 
 export function openDb(path: string): Db {
   if (path !== ':memory:') mkdirSync(dirname(path), { recursive: true });

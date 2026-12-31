@@ -1,5 +1,6 @@
 import { type Page, expect, test } from '@playwright/test';
 import { addInterval, todayIn } from '../src/shared/recurrence';
+import { emailedLink } from './links';
 
 const today = todayIn('America/Chicago');
 const inDays = (n: number) => addInterval(today, n, 'day');
@@ -48,6 +49,14 @@ test('a household plans its week', async ({ page, browser }, info) => {
     await page.goto('/');
     await page.getByRole('link', { name: 'Create an account' }).click();
     await signUp(page, 'Ana', `ana-${tag}@example.com`);
+    await expect(page.getByRole('heading', { name: 'Check your email' })).toBeVisible();
+    await expect(page.getByText(`ana-${tag}@example.com`)).toBeVisible();
+    // Confirmed on another device: the waiting page moves on by itself, and that device isn't signed in.
+    const elsewhere = await (await browser.newContext()).newPage();
+    await elsewhere.goto(await emailedLink('confirm', `ana-${tag}@example.com`));
+    await elsewhere.getByRole('button', { name: 'Confirm email' }).click();
+    await expect(elsewhere.getByRole('heading', { name: 'Email confirmed' })).toBeVisible();
+    await elsewhere.context().close();
     await page.getByLabel('Household name').fill('Maple Street');
     await page.getByRole('button', { name: 'Create household' }).click();
     await expect(page.getByRole('heading', { level: 1 })).toContainText(String(Number(today.slice(0, 4))));
@@ -60,7 +69,15 @@ test('a household plans its week', async ({ page, browser }, info) => {
     const other = await (await browser.newContext()).newPage();
     await other.goto(link);
     await expect(other.getByRole('heading', { name: 'Join Maple Street' })).toBeVisible();
+    await signUp(other, 'Bne', `bne-${tag}@example.com`);
+    await other.getByRole('button', { name: 'Use a different email' }).click();
     await signUp(other, 'Ben', `ben-${tag}@example.com`);
+    await expect(other.getByRole('heading', { name: 'Check your email' })).toBeVisible();
+    // A new tab in the same browser comes back to the invite.
+    const tab = await other.context().newPage();
+    await tab.goto(await emailedLink('confirm', `ben-${tag}@example.com`));
+    await tab.getByRole('button', { name: 'Confirm email' }).click();
+    await expect(tab.getByRole('button', { name: 'Join household' })).toBeVisible();
     await other.getByRole('button', { name: 'Join household' }).click();
     await expect(other.getByRole('link', { name: 'Calendar' })).toBeVisible();
     await other.context().close();
@@ -155,10 +172,19 @@ test('a household plans its week', async ({ page, browser }, info) => {
     expect(problems).toEqual([]);
   });
 
-  await test.step('sign out and back in', async () => {
+  await test.step('reset a forgotten password and sign back in', async () => {
     await page.getByRole('button', { name: 'Sign out' }).click();
+    await page.getByRole('link', { name: 'Forgot your password?' }).click();
+    await expect(page.getByRole('heading', { name: 'Forgot your password?' })).toBeVisible();
     await page.getByLabel('Email').fill(`ana-${tag}@example.com`);
-    await page.getByLabel('Password').fill('correct horse');
+    await page.getByRole('button', { name: 'Send reset link' }).click();
+    await expect(page.getByText('If that address has an account')).toBeVisible();
+    await page.goto(await emailedLink('reset', `ana-${tag}@example.com`));
+    await page.getByLabel('New password').fill('a newer password');
+    await page.getByRole('button', { name: 'Save password' }).click();
+    await page.getByRole('link', { name: 'Go to sign in' }).click();
+    await page.getByLabel('Email').fill(`ana-${tag}@example.com`);
+    await page.getByLabel('Password').fill('a newer password');
     await page.getByRole('button', { name: 'Sign in' }).click();
     await expect(page.getByRole('link', { name: 'Calendar' })).toBeVisible();
   });

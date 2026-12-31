@@ -106,3 +106,15 @@ CREATE TABLE grocery_items (
 );
 CREATE INDEX items_source ON grocery_items(source_id);
 `;
+
+export const EMAIL_CONFIRMATION = `
+ALTER TABLE users ADD COLUMN email_confirmed_at TEXT; -- NULL until the emailed link is used
+UPDATE users SET email_confirmed_at = created_at; -- accounts from before this existed stay usable
+CREATE TABLE email_confirmations (
+  token_hash TEXT PRIMARY KEY,
+  user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  expires_at TEXT NOT NULL
+);
+CREATE INDEX confirmations_user ON email_confirmations(user_id);
+ALTER TABLE password_resets ADD COLUMN emailed INTEGER NOT NULL DEFAULT 0; -- 1 when sent to the account's address
+`;

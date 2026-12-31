@@ -1,8 +1,6 @@
 import { beforeEach, describe, expect, test } from 'vitest';
 import { createResetLink } from '../src/server/auth';
-import { buildApp } from '../src/server/app';
-import { openDb } from '../src/server/db';
-import { Client, PASSWORD, member, owner, setup, signUp } from './helpers';
+import { Client, PASSWORD, member, owner, setup, signUp, testApp } from './helpers';
 
 let s: ReturnType<typeof setup>;
 beforeEach(() => { s = setup(); });
@@ -38,7 +36,7 @@ describe('sign up and sign in', () => {
     expect(dump).not.toContain(token);
   });
   test('session cookies are HttpOnly and SameSite, and Secure when asked', async () => {
-    const app = buildApp({ db: openDb(':memory:'), secureCookies: true });
+    const app = testApp({ secureCookies: true }).app;
     const { res } = await new Client(app).post('/signup', { name: 'a', email: 'a@example.com', password: PASSWORD });
     expect(res.headers['set-cookie']).toMatch(/HttpOnly/);
     expect(res.headers['set-cookie']).toMatch(/SameSite=Lax/);
@@ -50,7 +48,7 @@ describe('sign up and sign in', () => {
     expect((await c.get('/me')).status).toBe(401);
   });
   test('limits repeated sign-in attempts', async () => {
-    const c = new Client(buildApp({ db: openDb(':memory:') }));
+    const c = new Client(testApp().app);
     let last = 0;
     for (let i = 0; i < 25; i++) last = (await c.post('/login', { email: 'a@example.com', password: 'nope nope' })).status;
     expect(last).toBe(429);
@@ -67,7 +65,7 @@ describe('sign up and sign in', () => {
 test('forwarded headers count only behind a configured proxy', async () => {
   const headers = { origin: 'https://alfred.test', host: 'internal:3000', 'x-forwarded-host': 'alfred.test' };
   const attempt = async (proxies: number) =>
-    (await new Client(buildApp({ db: openDb(':memory:'), proxies })).call('POST', '/login', { email: 'a', password: 'b' }, headers)).status;
+    (await new Client(testApp({ proxies }).app).call('POST', '/login', { email: 'a', password: 'b' }, headers)).status;
   expect(await attempt(0)).toBe(403);
   expect(await attempt(1)).toBe(401);
 });
